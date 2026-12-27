@@ -1,0 +1,32 @@
+# --- KDE Plasma 6 (minimal + essential KDE apps) ---
+sddm
+plasma-meta
+kdeplasma-addons
+plasma-systemmonitor
+konsole
+dolphin
+kate
+ark
+spectacle
+gwenview
+okular
+kcalc
+kdeconnect
+xdg-user-dirs
+xdg-utils
+
+# --- Core CLI & Shell ---
+git
+zsh
+zsh-completions
+wl-clipboard
+bash-completion
+
+# --- Filesystems, Networking & Fonts ---
+gvfs
+gvfs-smb
+nfs-utils
+inetutils
+bind
+terminus-font
+ttf-fantasque-nerd

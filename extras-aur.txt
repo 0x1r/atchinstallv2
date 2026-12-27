@@ -1,0 +1,35 @@
+# Extra AUR (yay) Packages from your current laptop
+# Install all with:
+#   grep -vE '^\s*(#|$)' extras-aur.txt | awk '{print $1}' | xargs yay -S --needed --noconfirm
+
+# --- Browsers & Editors ---
+brave-bin
+sublime-text-4
+
+# --- Communication & Media ---
+vesktop-bin
+spotify
+spotx-git
+
+# --- Dev, API & Database Tools ---
+postman-bin
+httptoolkit-bin
+mongodb-bin
+mongodb-compass-bin
+mongodb-tools-bin
+
+# --- Security, Remote & Utilities ---
+luciole
+burpsuite
+anydesk-bin
+cloudflare-warp-bin
+calibre-bin
+ventoy-bin
+photocraft-bin
+qdl
+dimland-git
+
+# --- Extra Fonts ---
+maplemono-nf-cn
+maplemono-ttf
+ttf-joypixels

@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "configurations": [
+    {
+      "id": "profile_docked_hdmi",
+      "name": "Docked (Samsung HDMI)",
+      "outputs": {
+        "HDMI-A-1": {
+          "mode": "1920x1080@74.973",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "transform": "Normal",
+          "vrr": false,
+          "disabled": false,
+          "niri": {}
+        },
+        "eDP-1": {
+          "mode": "1366x768@60.003",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "transform": "Normal",
+          "vrr": false,
+          "disabled": true,
+          "niri": {}
+        }
+      }
+    },
+    {
+      "id": "profile_laptop_only",
+      "name": "Laptop Only",
+      "outputs": {
+        "eDP-1": {
+          "mode": "1366x768@60.003",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "scale": 1,
+          "transform": "Normal",
+          "vrr": false,
+          "disabled": false,
+          "niri": {
+            "focusAtStartup": true
+          }
+        }
+      }
+    }
+  ]
+}

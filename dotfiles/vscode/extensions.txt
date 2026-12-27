@@ -1,0 +1,10 @@
+bradlc.vscode-tailwindcss
+esbenp.prettier-vscode
+formulahendry.code-runner
+google.google-antigravity
+ms-vscode.vscode-typescript-next
+pkief.material-icon-theme
+r5n.es-js-snippets
+ritwickdey.liveserver
+xabikos.javascriptsnippets
+zhuangtongfa.material-theme

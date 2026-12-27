@@ -1,0 +1,4 @@
+# --- Core AUR Apps & Powerlevel10k Font ---
+google-chrome
+visual-studio-code-bin
+ttf-meslo-nerd-font-powerlevel10k

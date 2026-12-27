@@ -1,0 +1,33 @@
+{
+  "workbench.iconTheme": "material-icon-theme",
+  "code-runner.runInTerminal": true,
+  "code-runner.saveFileBeforeRun": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.guides.bracketPairs": true,
+  // "editor.fontFamily": "'Google Sans Code', monospace",
+  "editor.fontFamily": "'Maple Mono NF CN', monospace",
+  "editor.fontSize": 16,
+
+  // "editor.formatOnSave": true,
+
+  // ADD THIS LINE HERE for @:
+  // "editor.fontLigatures": "'cv01'",
+
+  "emmet.includeLanguages": {
+    "\"javascript\"": "\"javascriptreact\""
+  },
+  "workbench.editor.empty.hint": "hidden",
+
+  // Your italic comments setting from the previous step
+  "editor.tokenColorCustomizations": {
+    "textMateRules": [
+      {
+        "scope": "comment",
+        "settings": {
+          "fontStyle": "italic"
+        }
+      }
+    ]
+  },
+  "workbench.colorTheme": "One Dark Pro Night Flat"
+}

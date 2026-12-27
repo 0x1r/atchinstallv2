@@ -1,0 +1,62 @@
+# Extra Official (pacman) Packages from your current laptop
+# Install all with:
+#   grep -vE '^\s*(#|$)' extras-pacman.txt | awk '{print $1}' | xargs sudo pacman -S --needed --noconfirm
+
+# --- Browsers & Communication ---
+firefox
+telegram-desktop
+
+# --- Media, Video & Graphics ---
+vlc
+mpv
+obs-studio
+kdenlive
+gimp
+sxiv
+yt-dlp
+
+# --- Office & Reading ---
+libreoffice-fresh
+foliate
+
+# --- Dev Tools & Languages ---
+neovim
+emacs
+zed
+nodejs
+npm
+go
+jdk-openjdk
+python-pip
+docker
+android-tools
+scrcpy
+
+# --- Networking, Security & Downloads ---
+aria2
+qbittorrent
+openvpn
+wireguard-tools
+wireshark-qt
+hashcat
+
+# --- CLI & System Utilities ---
+fastfetch
+htop
+fd
+tree
+pv
+detox
+unrar
+unzip
+flatpak
+yakuake
+partitionmanager
+
+# --- Extra Fonts ---
+noto-fonts
+noto-fonts-emoji
+ttf-hack
+ttf-liberation
+ttf-opensans
+gnu-free-fonts
