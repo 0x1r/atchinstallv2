@@ -29,8 +29,8 @@ Clean, two-phase Arch Linux + KDE Plasma 6 installer with CPU/GPU auto-detection
    pacman -Sy --noconfirm git
    git clone https://github.com/0x1r/archinstall
    cd archinstall
-   chmod +x install.sh
-   ./install.sh
+   chmod +x 'install_(step1).sh'
+   './install_(step1).sh'
    ```
 
 When Phase 1 finishes:
@@ -39,11 +39,11 @@ umount -R /mnt
 reboot
 ```
 
-## Phase 2 (`post-install.sh`)
+## Phase 2 (`post-install_(step2).sh`)
 
-Log in as your newly created user and run:
+Log in as your newly created user and run (keep the quotes because of parentheses):
 ```sh
-~/archUniversal/post-install.sh
+"$HOME/archUniversal/post-install_(step2).sh"
 ```
 This installs KDE Plasma 6 (`pkglist.txt`), `yay-bin` + AUR apps (`aurlist.txt`), configures `firewalld` (`kdeconnect`), enables `sddm`, sets up Zsh + Oh My Zsh + Powerlevel10k, optionally adds your extra/external HDD to `/etc/fstab` with read/write + `nofail`, and removes the temporary `sudoers.d` rule.
 
@@ -56,7 +56,7 @@ If you want QEMU/KVM + `virt-manager` later, run:
 
 ## Extra: Mounting an Additional Drive in `/etc/fstab`
 
-`post-install.sh` can set this up for you automatically, or you can add it manually:
+`post-install_(step2).sh` can set this up for you automatically, or you can add it manually:
 ```sh
 lsblk -f
 sudo mkdir -p /mnt/hdd

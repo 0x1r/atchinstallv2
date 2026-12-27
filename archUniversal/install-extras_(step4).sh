@@ -17,7 +17,7 @@ fi
 
 read -rp "Install extra AUR (yay) packages from extras-aur.txt? [Y/n]: " inst_aur
 if [[ "${inst_aur,,}" != "n" ]]; then
-  command -v yay &>/dev/null || { echo "yay is not installed. Run post-install.sh first." >&2; exit 1; }
+  command -v yay &>/dev/null || { echo "yay is not installed. Run 'post-install_(step2).sh' first." >&2; exit 1; }
   mapfile -t aur_pkgs < <(read_pkglist "${SCRIPT_DIR}/extras-aur.txt")
   yay -S --needed "${aur_pkgs[@]}"
 fi

@@ -21,16 +21,16 @@ Clean, two-phase Arch Linux + KDE Plasma 6 installer with Intel + NVIDIA hybrid 
    pacman -Sy --noconfirm git
    git clone https://github.com/0x1r/archinstall
    cd archinstall
-   chmod +x install.sh
-   ./install.sh
+   chmod +x 'install_(step1).sh'
+   './install_(step1).sh'
    ```
 
-## Phase 1 (`install.sh`)
+## Phase 1 (`install_(step1).sh`)
 
 * Updates mirrors (optional via `reflector`) and enables `ParallelDownloads = 15`.
-* Opens `cfdisk` so you can create your Linux root partition (and EFI partition if not dual-booting).
-* Formats root (`ext4`) and optionally EFI (`FAT32`), mounts them, and runs `pacstrap`.
-* Sets up timezone (`Asia/Kolkata` by default, override with `TIMEZONE=Region/City ./install.sh`), locale, hostname, an `8G` swapfile, Intel + NVIDIA (`modeset=1`, `fbdev=1`), GRUB (`os-prober` enabled), systemd services, and your user account.
+* Opens `cfdisk` (optional) so you can create your Linux root partition (and EFI System partition if not dual-booting).
+* Auto-detects EFI System Partitions across all drives, validates root/EFI selections, formats root (`ext4`) and optionally EFI (`FAT32`), mounts them, verifies `/etc/fstab`, and runs `pacstrap`.
+* Sets up timezone (`Asia/Kolkata` by default, override with `TIMEZONE=Region/City './install_(step1).sh'`), locale, hostname, ZRAM (plus optional `8G` swapfile), CPU microcode, Intel GPU drivers, verified GRUB (`GRUB_TIMEOUT_STYLE=menu`, `GRUB_TIMEOUT=5`, `os-prober` enabled, `--removable` fallback when needed), systemd services, permanent `%wheel` sudo (`/etc/sudoers.d/10-wheel`), and your user account.
 
 When Phase 1 finishes:
 ```sh
@@ -38,11 +38,11 @@ umount -R /mnt
 reboot
 ```
 
-## Phase 2 (`post-install.sh`)
+## Phase 2 (`post-install_(step2).sh`)
 
-Log in as your newly created user and run:
+Log in as your newly created user and run (keep the quotes because of parentheses):
 ```sh
-~/archinstall-v2/post-install.sh
+"$HOME/archinstall-v2/post-install_(step2).sh"
 ```
 This installs:
 * KDE Plasma 6 (`plasma-meta` + essential KDE apps from `pkglist.txt` without `kde-applications` bloat)

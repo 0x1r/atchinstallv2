@@ -25,6 +25,9 @@ if [[ "${use_astro,,}" != "n" ]]; then
 fi
 
 info "Setting SDDM theme to '${SDDM_THEME}'..."
+if [[ -f /etc/sddm.conf ]]; then
+  echo "WARNING: Legacy /etc/sddm.conf exists and can override /etc/sddm.conf.d/kde_settings.conf!" >&2
+fi
 sudo mkdir -p /etc/sddm.conf.d
 sudo tee /etc/sddm.conf.d/kde_settings.conf >/dev/null <<EOF
 [Autologin]

@@ -7,53 +7,104 @@ SUDO_DROPIN="/etc/sudoers.d/99-archinstall-nopasswd"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 info() { echo -e "\n\033[1;34m==>\033[0m \033[1m$*\033[0m"; }
+warn() { echo -e "\n\033[1;33mWARNING:\033[0m $*" >&2; }
+
+ensure_wheel_sudo() {
+  # Verify permanent %wheel sudo access exists BEFORE removing NOPASSWD drop-in
+  if ! sudo grep -rqsE '^\s*%wheel\s+ALL=\(ALL(:ALL)?\)\s+ALL\b' /etc/sudoers /etc/sudoers.d 2>/dev/null; then
+    info "Enabling permanent standard sudo access for wheel group (/etc/sudoers.d/10-wheel)..."
+    echo "%wheel ALL=(ALL:ALL) ALL" | sudo tee /etc/sudoers.d/10-wheel >/dev/null
+    sudo chmod 440 /etc/sudoers.d/10-wheel
+    if ! sudo visudo -cf /etc/sudoers.d/10-wheel >/dev/null; then
+      warn "Failed to validate /etc/sudoers.d/10-wheel; keeping ${SUDO_DROPIN} so you are not locked out!"
+      sudo rm -f /etc/sudoers.d/10-wheel
+      return 1
+    fi
+  fi
+  return 0
+}
 
 cleanup_sudoers() {
   if [[ -f "$SUDO_DROPIN" ]]; then
-    info "Restoring standard sudo password prompt..."
-    sudo rm -f "$SUDO_DROPIN"
+    if ensure_wheel_sudo; then
+      info "Restoring standard sudo password prompt..."
+      sudo rm -f "$SUDO_DROPIN"
+    fi
   fi
 }
 
-# Ensure temporary NOPASSWD drop-in is removed on exit if setup finishes or user exits
+set_grub_kv_sudo() {
+  local key="$1" val="$2" file="/etc/default/grub"
+  if sudo grep -qE "^#?\s*${key}=" "$file"; then
+    sudo sed -i "s|^#\?\s*${key}=.*|${key}=${val}|" "$file"
+  else
+    echo "${key}=${val}" | sudo tee -a "$file" >/dev/null
+  fi
+}
+
+# Ensure temporary NOPASSWD drop-in is removed safely (never locking out wheel sudo)
 trap cleanup_sudoers EXIT
 
-[[ $EUID -ne 0 ]] || die "Do not run post-install.sh as root. Run as your normal user."
+[[ $EUID -ne 0 ]] || die "Do not run post-install_(step2).sh as root. Run as your normal user."
 
 # Helper to strip comments and blank lines from package lists
 read_pkglist() {
+  [[ -f "$1" ]] || return 0
   grep -vE '^\s*(#|$)' "$1" | awk '{print $1}'
 }
 
 # 1. Mirror & clock sync
 info "Syncing mirrors and clock..."
-sudo timedatectl set-ntp true
-sudo reflector --latest 20 --protocol https --sort rate --save /etc/pacman.d/mirrorlist
+sudo timedatectl set-ntp true || warn "timedatectl set-ntp true failed; continuing."
+sudo reflector --latest 20 --protocol https --sort rate --save /etc/pacman.d/mirrorlist \
+  || warn "reflector failed; keeping existing mirrorlist."
 sudo pacman -Syu --noconfirm
 
 # 2. Install official repository packages (KDE Plasma + Apps)
 info "Installing KDE Plasma and official repository packages..."
 mapfile -t repo_pkgs < <(read_pkglist "${SCRIPT_DIR}/pkglist.txt")
-sudo pacman -S --noconfirm --needed "${repo_pkgs[@]}"
+if [[ ${#repo_pkgs[@]} -gt 0 ]]; then
+  sudo pacman -S --noconfirm --needed "${repo_pkgs[@]}"
+fi
 
 # 3. Install yay (AUR helper)
 if ! command -v yay &>/dev/null; then
   info "Installing yay-bin from AUR..."
   tmpdir="$(mktemp -d)"
-  git clone https://aur.archlinux.org/yay-bin.git "${tmpdir}/yay-bin"
-  (cd "${tmpdir}/yay-bin" && makepkg -si --noconfirm)
+  if git clone https://aur.archlinux.org/yay-bin.git "${tmpdir}/yay-bin" \
+    && (cd "${tmpdir}/yay-bin" && makepkg -si --noconfirm); then
+    info "yay-bin installed."
+  else
+    warn "yay-bin failed to install; AUR packages will be skipped."
+  fi
   rm -rf "$tmpdir"
 fi
 
-# 4. Install AUR packages
-info "Installing AUR packages..."
-mapfile -t aur_pkgs < <(read_pkglist "${SCRIPT_DIR}/aurlist.txt")
-yay -S --noconfirm --needed "${aur_pkgs[@]}"
+# 4. Install AUR packages (don't abort critical SDDM/GRUB steps if one AUR package fails)
+FAILED_AUR=()
+if command -v yay &>/dev/null; then
+  info "Installing AUR packages..."
+  mapfile -t aur_pkgs < <(read_pkglist "${SCRIPT_DIR}/aurlist.txt")
+  if [[ ${#aur_pkgs[@]} -gt 0 ]]; then
+    if ! yay -S --noconfirm --needed "${aur_pkgs[@]}"; then
+      warn "Batch AUR install had errors; retrying individually..."
+      for pkg in "${aur_pkgs[@]}"; do
+        yay -S --noconfirm --needed "$pkg" || FAILED_AUR+=("$pkg")
+      done
+    fi
+  fi
+fi
 
 # 5. Firewall configuration (only open what is needed, e.g., KDE Connect)
 info "Configuring firewalld..."
-sudo firewall-cmd --permanent --add-service=kdeconnect || true
-sudo firewall-cmd --reload
+if systemctl is-active --quiet firewalld; then
+  sudo firewall-cmd --permanent --add-service=kdeconnect || warn "Could not add kdeconnect firewall rule."
+  sudo firewall-cmd --reload || warn "firewall-cmd --reload failed."
+elif command -v firewall-offline-cmd &>/dev/null; then
+  sudo firewall-offline-cmd --add-service=kdeconnect || warn "Could not add offline kdeconnect firewall rule."
+else
+  warn "firewalld is not running; skipping kdeconnect rule."
+fi
 
 # 6. Enable SDDM (Display Manager)
 info "Enabling SDDM..."
@@ -62,31 +113,37 @@ sudo systemctl enable sddm
 # 7. Zsh, Oh My Zsh, Plugins & Powerlevel10k
 info "Configuring Zsh and Oh My Zsh..."
 if [[ ! -d "${HOME}/.oh-my-zsh" ]]; then
-  RUNZSH=no CHSH=no sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
+  RUNZSH=no CHSH=no sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" \
+    || warn "Oh My Zsh install failed (network issue?); skipping."
 fi
 
-ZSH_CUSTOM="${ZSH_CUSTOM:-${HOME}/.oh-my-zsh/custom}"
+if [[ -d "${HOME}/.oh-my-zsh" ]]; then
+  ZSH_CUSTOM="${ZSH_CUSTOM:-${HOME}/.oh-my-zsh/custom}"
 
-[[ -d "${ZSH_CUSTOM}/plugins/zsh-autosuggestions" ]] || \
-  git clone https://github.com/zsh-users/zsh-autosuggestions "${ZSH_CUSTOM}/plugins/zsh-autosuggestions"
+  [[ -d "${ZSH_CUSTOM}/plugins/zsh-autosuggestions" ]] || \
+    git clone https://github.com/zsh-users/zsh-autosuggestions "${ZSH_CUSTOM}/plugins/zsh-autosuggestions" \
+    || warn "Failed to clone zsh-autosuggestions."
 
-[[ -d "${ZSH_CUSTOM}/plugins/zsh-syntax-highlighting" ]] || \
-  git clone https://github.com/zsh-users/zsh-syntax-highlighting.git "${ZSH_CUSTOM}/plugins/zsh-syntax-highlighting"
+  [[ -d "${ZSH_CUSTOM}/plugins/zsh-syntax-highlighting" ]] || \
+    git clone https://github.com/zsh-users/zsh-syntax-highlighting.git "${ZSH_CUSTOM}/plugins/zsh-syntax-highlighting" \
+    || warn "Failed to clone zsh-syntax-highlighting."
 
-[[ -d "${ZSH_CUSTOM}/themes/powerlevel10k" ]] || \
-  git clone --depth=1 https://github.com/romkatv/powerlevel10k.git "${ZSH_CUSTOM}/themes/powerlevel10k"
+  [[ -d "${ZSH_CUSTOM}/themes/powerlevel10k" ]] || \
+    git clone --depth=1 https://github.com/romkatv/powerlevel10k.git "${ZSH_CUSTOM}/themes/powerlevel10k" \
+    || warn "Failed to clone powerlevel10k."
 
-if [[ -f "${SCRIPT_DIR}/dotfiles/zshrc" ]]; then
-  info "Restoring custom zshrc from dotfiles/zshrc..."
-  cp "${SCRIPT_DIR}/dotfiles/zshrc" "${HOME}/.zshrc"
-  [[ -f "${SCRIPT_DIR}/dotfiles/p10k.zsh" ]] && cp "${SCRIPT_DIR}/dotfiles/p10k.zsh" "${HOME}/.p10k.zsh"
-elif [[ -f "${HOME}/.zshrc" ]]; then
-  sed -i 's/^ZSH_THEME=.*/ZSH_THEME="powerlevel10k\/powerlevel10k"/' "${HOME}/.zshrc"
-  sed -i 's/^plugins=(.*)/plugins=(git archlinux zsh-syntax-highlighting zsh-autosuggestions)/' "${HOME}/.zshrc"
+  if [[ -f "${SCRIPT_DIR}/dotfiles/zshrc" ]]; then
+    info "Restoring custom zshrc from dotfiles/zshrc..."
+    cp "${SCRIPT_DIR}/dotfiles/zshrc" "${HOME}/.zshrc"
+    [[ -f "${SCRIPT_DIR}/dotfiles/p10k.zsh" ]] && cp "${SCRIPT_DIR}/dotfiles/p10k.zsh" "${HOME}/.p10k.zsh"
+  elif [[ -f "${HOME}/.zshrc" ]]; then
+    sed -i 's/^ZSH_THEME=.*/ZSH_THEME="powerlevel10k\/powerlevel10k"/' "${HOME}/.zshrc"
+    sed -i 's/^plugins=(.*)/plugins=(git archlinux zsh-syntax-highlighting zsh-autosuggestions)/' "${HOME}/.zshrc"
+  fi
 fi
 
-if [[ "$SHELL" != "/bin/zsh" ]]; then
-  sudo chsh -s /bin/zsh "$USER"
+if [[ "${SHELL:-}" != "/bin/zsh" && -x /bin/zsh ]]; then
+  sudo chsh -s /bin/zsh "$USER" || warn "Could not change shell to /bin/zsh."
 fi
 
 # 7b. Restore VS Code settings & extensions if backed up in dotfiles/vscode/
@@ -107,32 +164,62 @@ KNOWN_HDD_UUID="6c46cb16-9efb-494b-8bcf-949ee7ce8eec"
 if sudo blkid -U "$KNOWN_HDD_UUID" &>/dev/null; then
   info "Detected existing HDD (UUID=${KNOWN_HDD_UUID}), configuring /mnt/hdd in /etc/fstab..."
   sudo mkdir -p /mnt/hdd
-  if ! grep -q "$KNOWN_HDD_UUID" /etc/fstab; then
+  if ! grep -qF "$KNOWN_HDD_UUID" /etc/fstab; then
     echo "UUID=${KNOWN_HDD_UUID}  /mnt/hdd  ext4  defaults,noatime,nofail,x-systemd.device-timeout=10  0 2" | sudo tee -a /etc/fstab >/dev/null
   fi
-  sudo mount -a || true
-  sudo chown "${USER}:${USER}" /mnt/hdd
+  sudo mount -a || warn "sudo mount -a reported an error; check /etc/fstab."
+  if mountpoint -q /mnt/hdd; then
+    sudo chown "${USER}:${USER}" /mnt/hdd
+  fi
 fi
 
-# 8. Optional: Legacy NVIDIA driver for Pascal GeForce MX150
+# 9. Optional: Legacy NVIDIA driver for Pascal GeForce MX150
 if lspci | grep -qiE 'nvidia.*(GP10|GM10|GM20|GK10|GK20|MX1[0-9]{2}|GTX 10|GTX 9|GT 10)'; then
   read -rp "Legacy NVIDIA GPU (Pascal/MX150) detected. Install nvidia-580xx-dkms from AUR? (Choose 'n' for Intel-only battery life) [y/N]: " install_legacy_nv
   if [[ "${install_legacy_nv,,}" == "y" ]]; then
-    info "Installing nvidia-580xx-dkms, utils, settings, and nvidia-prime..."
-    yay -S --noconfirm --needed nvidia-580xx-dkms nvidia-580xx-utils nvidia-580xx-settings
-    sudo pacman -S --noconfirm --needed nvidia-prime
-    if ! grep -q "nvidia_drm.modeset=1" /etc/default/grub; then
-      sudo sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 nvidia_drm.modeset=1"/' /etc/default/grub
+    if command -v yay &>/dev/null; then
+      info "Installing nvidia-580xx-dkms, utils, settings, and nvidia-prime..."
+      yay -S --noconfirm --needed nvidia-580xx-dkms nvidia-580xx-utils nvidia-580xx-settings
+      sudo pacman -S --noconfirm --needed nvidia-prime
+      if [[ -f /etc/default/grub ]] && ! grep -q "nvidia_drm.modeset=1" /etc/default/grub; then
+        sudo sed -i 's/^GRUB_CMDLINE_LINUX_DEFAULT="\(.*\)"/GRUB_CMDLINE_LINUX_DEFAULT="\1 nvidia_drm.modeset=1"/' /etc/default/grub
+      fi
+      sudo mkinitcpio -P
+    else
+      warn "yay is not available; skipping nvidia-580xx-dkms."
     fi
-    sudo mkinitcpio -P
   fi
 fi
 
-# 9. Refresh GRUB so os-prober detects other OSes on the live booted system
-if [[ -f /boot/grub/grub.cfg ]] && command -v os-prober &>/dev/null; then
-  info "Refreshing GRUB configuration (detecting other OSes with os-prober)..."
-  sudo os-prober || true
+# 10. Refresh GRUB so os-prober detects other OSes on the live booted system
+if [[ ! -d /boot/efi ]] || ! mountpoint -q /boot/efi; then
+  warn "/boot/efi is NOT currently mounted! Check /etc/fstab and your EFI partition."
+elif [[ ! -f /boot/efi/EFI/Arch/grubx64.efi && ! -f /boot/efi/EFI/GRUB/grubx64.efi && ! -f /boot/efi/EFI/BOOT/BOOTX64.EFI ]]; then
+  warn "No GRUB EFI binary found under /boot/efi/EFI/{Arch,GRUB,BOOT}! Re-run grub-install before rebooting."
+fi
+
+if [[ -f /etc/default/grub && -d /boot/grub ]] && command -v grub-mkconfig &>/dev/null; then
+  info "Ensuring GRUB menu visibility and os-prober are enabled..."
+  set_grub_kv_sudo "GRUB_DISABLE_OS_PROBER" "false"
+  set_grub_kv_sudo "GRUB_TIMEOUT_STYLE" "menu"
+  set_grub_kv_sudo "GRUB_TIMEOUT" "5"
+  if command -v os-prober &>/dev/null; then
+    info "Probing for other OSes with os-prober..."
+    sudo os-prober || true
+  fi
   sudo grub-mkconfig -o /boot/grub/grub.cfg
+  if [[ -f /boot/grub/grub.cfg ]] && grep -q "vmlinuz-linux" /boot/grub/grub.cfg; then
+    info "Verified /boot/grub/grub.cfg contains Arch Linux boot entries."
+  else
+    warn "/boot/grub/grub.cfg does NOT contain a vmlinuz-linux entry! Check /boot before rebooting."
+  fi
+else
+  warn "GRUB config/tools missing (/etc/default/grub, /boot/grub, or grub-mkconfig) — bootloader was NOT refreshed!"
+fi
+
+if [[ ${#FAILED_AUR[@]} -gt 0 ]]; then
+  warn "Some AUR packages failed to install: ${FAILED_AUR[*]}"
+  echo "You can retry later with: yay -S ${FAILED_AUR[*]}"
 fi
 
 info "Post-installation complete!"
