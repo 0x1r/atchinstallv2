@@ -35,8 +35,18 @@ if [[ -f "${CFG_DIR}/niri/config.kdl" ]]; then
 fi
 
 if [[ -f "${CFG_DIR}/p10k.zsh" ]]; then
-  info "Restoring Powerlevel10k config (configs/p10k.zsh -> ~/.p10k.zsh)..."
-  cp "${CFG_DIR}/p10k.zsh" "${HOME}/.p10k.zsh"
+  if [[ -f "${HOME}/.p10k.zsh" ]]; then
+    read -rp "Overwrite existing ~/.p10k.zsh (also used by KDE Konsole)? [y/N]: " overwrite_p10k
+    if [[ "${overwrite_p10k,,}" == "y" ]]; then
+      info "Restoring Powerlevel10k config (configs/p10k.zsh -> ~/.p10k.zsh)..."
+      cp "${CFG_DIR}/p10k.zsh" "${HOME}/.p10k.zsh"
+    else
+      info "Keeping existing ~/.p10k.zsh."
+    fi
+  else
+    info "Restoring Powerlevel10k config (configs/p10k.zsh -> ~/.p10k.zsh)..."
+    cp "${CFG_DIR}/p10k.zsh" "${HOME}/.p10k.zsh"
+  fi
 fi
 
 info "Dotfiles restored!"

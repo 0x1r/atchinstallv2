@@ -53,6 +53,11 @@ read_pkglist() {
   grep -vE '^\s*(#|$)' "$1" | awk '{print $1}'
 }
 
+filter_missing_pkgs() {
+  [[ $# -gt 0 ]] || return 0
+  pacman -T "$@" || true
+}
+
 # 1. Mirror & clock sync
 info "Syncing mirrors and clock..."
 sudo timedatectl set-ntp true || warn "timedatectl set-ntp true failed; continuing."
@@ -63,8 +68,12 @@ sudo pacman -Syu --noconfirm
 # 2. Install official repository packages (KDE Plasma + Apps)
 info "Installing KDE Plasma and official repository packages..."
 mapfile -t repo_pkgs < <(read_pkglist "${SCRIPT_DIR}/pkglist.txt")
-if [[ ${#repo_pkgs[@]} -gt 0 ]]; then
-  sudo pacman -S --noconfirm --needed "${repo_pkgs[@]}"
+mapfile -t missing_repo < <(filter_missing_pkgs "${repo_pkgs[@]}")
+if [[ ${#missing_repo[@]} -gt 0 ]]; then
+  info "Skipping $(( ${#repo_pkgs[@]} - ${#missing_repo[@]} )) already-installed package(s); installing ${#missing_repo[@]} missing..."
+  sudo pacman -S --noconfirm --needed "${missing_repo[@]}"
+else
+  info "All official repository packages in pkglist.txt are already installed."
 fi
 
 # 3. Install yay (AUR helper)
@@ -85,13 +94,17 @@ FAILED_AUR=()
 if command -v yay &>/dev/null; then
   info "Installing AUR packages..."
   mapfile -t aur_pkgs < <(read_pkglist "${SCRIPT_DIR}/aurlist.txt")
-  if [[ ${#aur_pkgs[@]} -gt 0 ]]; then
-    if ! yay -S --noconfirm --needed "${aur_pkgs[@]}"; then
+  mapfile -t missing_aur < <(filter_missing_pkgs "${aur_pkgs[@]}")
+  if [[ ${#missing_aur[@]} -gt 0 ]]; then
+    info "Skipping $(( ${#aur_pkgs[@]} - ${#missing_aur[@]} )) already-installed AUR package(s); installing ${#missing_aur[@]} missing..."
+    if ! yay -S --noconfirm --needed "${missing_aur[@]}"; then
       warn "Batch AUR install had errors; retrying individually..."
-      for pkg in "${aur_pkgs[@]}"; do
+      for pkg in "${missing_aur[@]}"; do
         yay -S --noconfirm --needed "$pkg" || FAILED_AUR+=("$pkg")
       done
     fi
+  else
+    info "All AUR packages in aurlist.txt are already installed."
   fi
 fi
 
@@ -106,8 +119,20 @@ else
   warn "firewalld is not running; skipping kdeconnect rule."
 fi
 
-# 6. Enable SDDM (Display Manager)
+# 6. Enable SDDM on Wayland (avoids Xorg AddGPUScreen crashes on Optimus laptops)
 info "Enabling SDDM..."
+if command -v kwin_wayland &>/dev/null; then
+  info "Configuring SDDM to use Wayland (kwin_wayland)..."
+  sudo mkdir -p /etc/sddm.conf.d
+  sudo tee /etc/sddm.conf.d/10-wayland.conf >/dev/null <<'EOF'
+[General]
+DisplayServer=wayland
+GreeterEnvironment=QT_WAYLAND_SHELL_INTEGRATION=layer-shell
+
+[Wayland]
+CompositorCommand=kwin_wayland --drm --no-lockscreen --no-global-shortcuts --locale1
+EOF
+fi
 sudo systemctl enable sddm
 
 # 7. Zsh, Oh My Zsh, Plugins & Powerlevel10k

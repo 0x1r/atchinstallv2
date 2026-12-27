@@ -1,22 +1,16 @@
-# --- KDE Plasma 6 (minimal + essential KDE apps) ---
+# --- KDE Plasma 6 (plasma-meta already pulls in kdeplasma-addons, plasma-systemmonitor, spectacle, xdg-user-dirs) ---
 sddm
 plasma-meta
-kdeplasma-addons
-plasma-systemmonitor
 konsole
 dolphin
 kate
 ark
-spectacle
 gwenview
 okular
 kcalc
 kdeconnect
-xdg-user-dirs
-xdg-utils
 
-# --- Core CLI & Shell ---
-git
+# --- Core CLI & Shell (git is already installed in Step 1; xdg-utils is pulled in by qt6-base/flatpak/chrome) ---
 zsh
 zsh-completions
 wl-clipboard

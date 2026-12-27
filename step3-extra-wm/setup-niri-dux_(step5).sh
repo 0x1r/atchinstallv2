@@ -22,7 +22,7 @@ else
   info "3/4 Skipping config restore (keeping defaults)."
 fi
 
-info "4/4 Applying monitor profiles, Bluetooth policy, font & VS Code preferences..."
+info "4/4 Applying Niri/DMS preferences (keeps KDE Plasma separate)..."
 "${SCRIPT_DIR}/after-install.sh"
 
 info "Done! Log out of KDE and select 'Niri' in SDDM anytime to switch between KDE Plasma 6 and Niri + DMS."

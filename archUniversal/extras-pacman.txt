@@ -1,6 +1,7 @@
 # Extra Official (pacman) Packages from your current laptop
-# Install all with:
-#   grep -vE '^\s*(#|$)' extras-pacman.txt | awk '{print $1}' | xargs sudo pacman -S --needed --noconfirm
+# Already-installed packages (including flatpak, noto-fonts, noto-fonts-emoji, ttf-hack,
+# ttf-liberation, gnu-free-fonts pulled in by plasma-meta/sddm) are omitted here and
+# skipped dynamically by install-extras_(step4).sh.
 
 # --- Browsers & Communication ---
 firefox
@@ -18,6 +19,7 @@ yt-dlp
 # --- Office & Reading ---
 libreoffice-fresh
 foliate
+calibre
 
 # --- Dev Tools & Languages ---
 neovim
@@ -33,6 +35,7 @@ android-tools
 scrcpy
 
 # --- Networking, Security & Downloads ---
+luciole
 aria2
 qbittorrent
 openvpn
@@ -49,14 +52,8 @@ pv
 detox
 unrar
 unzip
-flatpak
 yakuake
 partitionmanager
 
 # --- Extra Fonts ---
-noto-fonts
-noto-fonts-emoji
-ttf-hack
-ttf-liberation
 ttf-opensans
-gnu-free-fonts

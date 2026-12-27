@@ -19,14 +19,11 @@ mongodb-compass-bin
 mongodb-tools-bin
 
 # --- Security, Remote & Utilities ---
-luciole
 burpsuite
 anydesk-bin
 cloudflare-warp-bin
-calibre-bin
 ventoy-bin
 photocraft-bin
-qdl
 dimland-git
 
 # --- Extra Fonts ---
